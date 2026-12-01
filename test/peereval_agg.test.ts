@@ -41,4 +41,9 @@ describe("peereval pure module", () => {
     assert.equal(windowState(cfg, new Date(Date.parse(cfg.due_at) - 1)), "open");
     assert.equal(windowState(cfg, new Date(Date.parse(cfg.due_at))), "closed");
   });
+  test("windowState fails safe on malformed times", () => {
+    assert.equal(windowState({ open_at: null, due_at: "not-a-date" }, new Date("2026-12-05T08:00:00Z")), "closed");
+    assert.equal(windowState({ open_at: "2026-12-01T00:00:00Z", due_at: "not-a-date" }, new Date("2030-01-01T00:00:00Z")), "closed");
+    assert.equal(windowState({ open_at: "garbage", due_at: null }, new Date("2026-12-05T08:00:00Z")), "before");
+  });
 });

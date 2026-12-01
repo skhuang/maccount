@@ -69,6 +69,9 @@ export function windowState(
   now: Date,
 ): "before" | "open" | "closed" {
   const t = now.getTime();
+  // Fail safe on unparseable times: malformed due closes, malformed open stays "before".
+  if (cfg.due_at !== null && Number.isNaN(Date.parse(cfg.due_at))) return "closed";
+  if (cfg.open_at !== null && Number.isNaN(Date.parse(cfg.open_at))) return "before";
   if (cfg.open_at !== null && t < Date.parse(cfg.open_at)) return "before";
   if (cfg.due_at !== null && t >= Date.parse(cfg.due_at)) return "closed";
   return "open";

@@ -1685,7 +1685,7 @@ async function coursePeerEvalConfig(req: Request, env: Env, courseId: string): P
   await setConfig(env.DB, courseId, {
     open_at: normalizePeerEvalTime(form.get("open_at")),
     due_at: normalizePeerEvalTime(form.get("due_at")),
-    min_votes: Number.isNaN(mv) ? 10 : mv,
+    min_votes: Number.isNaN(mv) ? 10 : Math.max(0, mv),
   }, new Date().toISOString());
   return redirect(`/c/${encodeURIComponent(courseId)}/admin/peereval?saved=1`);
 }

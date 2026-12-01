@@ -68,4 +68,9 @@ describe("peer-eval instructor admin", () => {
     expect(c.due_at).toBeNull();
     expect(c.min_votes).toBe(10);
   });
+  it("config POST clamps negative min_votes to 0", async () => {
+    await req("/peereval/config", "owner", "POST", { due_at: "", min_votes: "-5" });
+    const c = await getConfig(env.DB, "sw");
+    expect(c.min_votes).toBe(0);
+  });
 });
