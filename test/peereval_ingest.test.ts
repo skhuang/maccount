@@ -6,7 +6,8 @@ import type { Env } from "../src/env";
 
 beforeAll(async () => { await applyD1Migrations(env.DB, env.TEST_MIGRATIONS); });
 beforeEach(async () => {
-  for (const t of ["peer_group_members", "peer_groups"]) await env.DB.prepare(`DELETE FROM ${t}`).run().catch(() => {});
+  for (const t of ["group_members", "project_groups", "peer_eval_votes", "peer_eval_config"])
+    await env.DB.prepare(`DELETE FROM ${t}`).run();
 });
 
 function post(body: unknown, headers: Record<string, string> = {}) {
@@ -33,6 +34,12 @@ describe("POST /api/groups/ingest", () => {
     await post({ course_id: "sw", replace: true, groups: [{ group_id: "G2", title: "T2", members: ["s3"] }] }, auth());
     expect(await groupForStudent(env.DB, "sw", "s1")).toBeNull();
     expect(await groupForStudent(env.DB, "sw", "s3")).toBe("G2");
+  });
+  it("non-replace post is additive (upsert keeps earlier groups)", async () => {
+    await post({ course_id: "sw", groups: [{ group_id: "Group1", title: "T1", members: ["s1"] }] }, auth());
+    await post({ course_id: "sw", groups: [{ group_id: "Group2", title: "T2", members: ["s2"] }] }, auth());
+    expect(await groupForStudent(env.DB, "sw", "s1")).toBe("Group1");
+    expect(await groupForStudent(env.DB, "sw", "s2")).toBe("Group2");
   });
   it("without token is 401", async () => {
     expect((await post({ course_id: "sw", groups: [] })).status).toBe(401);
