@@ -72,6 +72,7 @@ import {
   bulkEnroll, replaceEnrollments, enrollmentCount, listEnrolledWithBinding, listEnrollments,
   coursesForStudent, studentIdsForMoodleEmail, type EnrolledStudent,
 } from "./db/enrollments";
+import { replaceGroups, upsertGroups } from "./db/peereval";
 import { toCsv, toRosterCsv, toGithubAccessCsv, type GithubAccessRow } from "./csv";
 import {
   adminPage, adminHomePage, bindingsPage, orgMembersPage, dashboardPage, examPage, coursePrejoinPage,
@@ -140,6 +141,7 @@ export default {
       if (p === "/api/scoreboard" && req.method === "GET") return await apiScoreboard(req, env, url);
       if (p === "/api/enrollments/ingest" && req.method === "POST")
         return await enrollmentsIngest(req, env);
+      if (p === "/api/groups/ingest" && req.method === "POST") return await groupsIngest(req, env);
       if (p === "/admin" && req.method === "GET") return await adminHome(req, env, url);
       if (p === "/admin/github.csv" && req.method === "GET") return await adminGithubCsv(req, env);
       if (p === "/admin/bindings" && req.method === "GET") return await adminBindings(req, env, url);
@@ -2068,6 +2070,36 @@ async function enrollmentsIngest(req: Request, env: Env): Promise<Response> {
   const withName = studentRows?.filter((x) => x.name).length ?? 0;
   const withEmail = studentRows?.filter((x) => x.email).length ?? 0;
   return new Response(JSON.stringify({ ok: true, course_id, enrolled: n, with_name: withName, with_email: withEmail }), {
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+// Trusted push of project groups (+ members) from seminar-moodle for peer
+// evaluation. Deliberately does NOT require a pre-existing `courses` row.
+async function groupsIngest(req: Request, env: Env): Promise<Response> {
+  if (!bearerOk(req, env)) return new Response("Unauthorized", { status: 401 });
+  const body = (await req.json().catch(() => null)) as
+    | { course_id?: unknown; groups?: unknown; replace?: unknown }
+    | null;
+  const courseId = typeof body?.course_id === "string" ? body.course_id.trim() : "";
+  if (!courseId || !Array.isArray(body?.groups)) return new Response("Bad request", { status: 400 });
+  const groups: { group_id: string; title: string; members: string[] }[] = [];
+  let memberCount = 0;
+  for (const g of body!.groups as unknown[]) {
+    const o = g as { group_id?: unknown; title?: unknown; members?: unknown } | null;
+    const gid = typeof o?.group_id === "string" ? o.group_id.trim() : "";
+    if (!gid || !Array.isArray(o?.members)) return new Response("Bad request", { status: 400 });
+    const members = (o!.members as unknown[])
+      .filter((m): m is string => typeof m === "string")
+      .map((m) => m.trim())
+      .filter(Boolean);
+    memberCount += members.length;
+    if (memberCount > MAX_INGEST_ROWS) return new Response("Too many rows", { status: 413 });
+    groups.push({ group_id: gid, title: typeof o?.title === "string" ? o.title.trim() : "", members });
+  }
+  if (body!.replace === true) await replaceGroups(env.DB, courseId, groups);
+  else await upsertGroups(env.DB, courseId, groups);
+  return new Response(JSON.stringify({ ok: true, groups: groups.length, members: memberCount }), {
     headers: { "Content-Type": "application/json" },
   });
 }
