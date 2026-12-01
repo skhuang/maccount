@@ -94,6 +94,24 @@ export async function upsertVotes(
   await db.batch(votes.map((v) => stmt.bind(t(courseId), t(raterId), t(v.group_id), v.grade, now)));
 }
 
+// Replace ALL of a rater's votes for the course with the submitted set (the
+// form posts the full current selection, so deselected groups are cleared).
+// One batch = all-or-nothing. An empty set clears every vote.
+export async function replaceVotesByRater(
+  db: D1Database, courseId: string, raterId: string, votes: { group_id: string; grade: string }[], now: string,
+): Promise<void> {
+  const course = t(courseId);
+  const rater = t(raterId);
+  const ins = db.prepare(
+    `INSERT INTO peer_eval_votes (course_id, rater_id, group_id, grade, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+     ON CONFLICT(course_id, rater_id, group_id) DO UPDATE SET grade = ?4, updated_at = ?5`,
+  );
+  await db.batch([
+    db.prepare("DELETE FROM peer_eval_votes WHERE course_id = ?1 AND rater_id = ?2").bind(course, rater),
+    ...votes.map((v) => ins.bind(course, rater, t(v.group_id), v.grade, now)),
+  ]);
+}
+
 export async function listVotesForCourse(db: D1Database, courseId: string): Promise<VoteRow[]> {
   const { results } = await db
     .prepare(

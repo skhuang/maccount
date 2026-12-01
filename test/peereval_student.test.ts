@@ -59,4 +59,44 @@ describe("peer-eval student form", () => {
     await setConfig(env.DB, "sw", { open_at: null, due_at: "2000-01-01T00:00:00+08:00", min_votes: 10 }, "t");
     expect((await submit([{ group_id: "Group2", grade: "A" }])).status).toBe(403);
   });
+  it("empty submission clears all votes; partial resubmit drops the rest", async () => {
+    await replaceGroups(env.DB, "sw", [
+      { group_id: "Group1", title: "T1", members: ["s1"] },
+      { group_id: "Group2", title: "T2", members: ["s2"] },
+      { group_id: "Group3", title: "T3", members: ["s3"] },
+    ]);
+    await submit([{ group_id: "Group2", grade: "A" }]);
+    expect((await getVotesByRater(env.DB, "sw", "s1")).length).toBe(1);
+    expect((await submit([])).status).toBe(302);
+    expect((await getVotesByRater(env.DB, "sw", "s1")).length).toBe(0);
+    await submit([{ group_id: "Group2", grade: "A" }, { group_id: "Group3", grade: "B" }]);
+    await submit([{ group_id: "Group3", grade: "C" }]);
+    const v = await getVotesByRater(env.DB, "sw", "s1");
+    expect(v.map((x) => [x.group_id, x.grade])).toEqual([["Group3", "C"]]);
+  });
+  it("invalid submission does not clear existing votes", async () => {
+    await submit([{ group_id: "Group2", grade: "A" }]);
+    expect((await submit([{ group_id: "Group2", grade: "Z" }])).status).toBe(400);
+    expect((await getVotesByRater(env.DB, "sw", "s1")).length).toBe(1);
+  });
+  it("escapes group titles in the form", async () => {
+    await replaceGroups(env.DB, "sw", [
+      { group_id: "Group1", title: "T1", members: ["s1"] },
+      { group_id: "Group2", title: "<script>alert(1)</script>\"><img>", members: ["s2"] },
+    ]);
+    const r = await worker.fetch(new Request("https://x/me/peereval/sw", { headers: { Cookie: await loggedInCookie(E, "s1") } }), E);
+    const html = await r.text();
+    expect(html).not.toContain("<script>alert(1)");
+    expect(html).toContain("&lt;script&gt;");
+  });
+  it("non-enrolled student gets 403 on GET and POST", async () => {
+    const c = await loggedInCookie(E, "stranger");
+    const g = await worker.fetch(new Request("https://x/me/peereval/sw", { headers: { Cookie: c } }), E);
+    expect(g.status).toBe(403);
+    const p = await worker.fetch(new Request("https://x/me/peereval/sw/submit", {
+      method: "POST", headers: { Cookie: c, "Content-Type": "application/json" },
+      body: JSON.stringify({ votes: [{ group_id: "Group2", grade: "A" }] }),
+    }), E);
+    expect(p.status).toBe(403);
+  });
 });

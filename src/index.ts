@@ -72,7 +72,7 @@ import {
   bulkEnroll, replaceEnrollments, enrollmentCount, listEnrolledWithBinding, listEnrollments,
   coursesForStudent, studentIdsForMoodleEmail, isEnrolled, type EnrolledStudent,
 } from "./db/enrollments";
-import { replaceGroups, upsertGroups, listGroups, groupForStudent, getVotesByRater, upsertVotes, getConfig } from "./db/peereval";
+import { replaceGroups, upsertGroups, listGroups, groupForStudent, getVotesByRater, replaceVotesByRater, getConfig } from "./db/peereval";
 import { isValidGrade, windowState } from "./peereval";
 import { toCsv, toRosterCsv, toGithubAccessCsv, type GithubAccessRow } from "./csv";
 import {
@@ -976,7 +976,7 @@ async function peerEvalSubmit(req: Request, env: Env, _url: URL, courseId: strin
     if (!gid || gid === ownGroup || !known.has(gid) || !isValidGrade(grade)) return new Response("Bad Request", { status: 400 });
     votes.push({ group_id: gid, grade });
   }
-  await upsertVotes(env.DB, courseId, studentId, votes, new Date().toISOString());
+  await replaceVotesByRater(env.DB, courseId, studentId, votes, new Date().toISOString());
   return redirect(`/me/peereval/${encodeURIComponent(courseId)}?saved=1`);
 }
 
