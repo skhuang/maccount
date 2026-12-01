@@ -70,13 +70,14 @@ import {
 } from "./db/forms";
 import {
   bulkEnroll, replaceEnrollments, enrollmentCount, listEnrolledWithBinding, listEnrollments,
-  coursesForStudent, studentIdsForMoodleEmail, type EnrolledStudent,
+  coursesForStudent, studentIdsForMoodleEmail, isEnrolled, type EnrolledStudent,
 } from "./db/enrollments";
-import { replaceGroups, upsertGroups } from "./db/peereval";
+import { replaceGroups, upsertGroups, listGroups, groupForStudent, getVotesByRater, upsertVotes, getConfig } from "./db/peereval";
+import { isValidGrade, windowState } from "./peereval";
 import { toCsv, toRosterCsv, toGithubAccessCsv, type GithubAccessRow } from "./csv";
 import {
   adminPage, adminHomePage, bindingsPage, orgMembersPage, dashboardPage, examPage, coursePrejoinPage,
-  privacyPage, termsPage, scoreboardPage, provisionPage, studentScoreboardPage,
+  peerEvalPage, privacyPage, termsPage, scoreboardPage, provisionPage, studentScoreboardPage,
 } from "./html";
 import { pickLang, langCookie } from "./i18n";
 import { accountLoginChooserPage, appLoginChooserPage } from "./ui/app_login";
@@ -120,6 +121,10 @@ export default {
       if (esb && req.method === "GET") return await meExamScoreboard(req, env, url, esb[1]);
       const em = p.match(/^\/me\/exam\/([A-Za-z0-9._-]+)$/);
       if (em && req.method === "GET") return await meExam(req, env, url, em[1]);
+      const pes = p.match(/^\/me\/peereval\/([A-Za-z0-9_-]+)\/submit$/);
+      if (pes && req.method === "POST") return await peerEvalSubmit(req, env, url, pes[1]);
+      const pe = p.match(/^\/me\/peereval\/([A-Za-z0-9_-]+)$/);
+      if (pe && req.method === "GET") return await peerEvalForm(req, env, url, pe[1]);
       const mc = p.match(/^\/me\/([A-Za-z0-9_-]+)$/);
       if (mc && req.method === "GET") return await meCourse(req, env, url, mc[1]);
       if (p === "/api/provision/claim" && req.method === "POST") return await provisionClaim(req, env);
@@ -184,6 +189,7 @@ function safeNext(next: string | null | undefined): string | null {
   try { url = new URL(next, "https://maccount.invalid"); } catch { return null; }
   const allowed = url.pathname === "/me" || url.pathname === "/admin" ||
     /^\/me\/[A-Za-z0-9._/-]+$/.test(url.pathname) ||
+    /^\/me\/peereval\/[A-Za-z0-9_-]+$/.test(url.pathname) ||
     /^\/admin\/[A-Za-z0-9._/-]+$/.test(url.pathname) ||
     /^\/c\/[A-Za-z0-9_-]+\/admin(?:\/[A-Za-z0-9._/-]+)?$/.test(url.pathname);
   return allowed ? url.pathname + url.search : null;
@@ -927,6 +933,51 @@ async function meExam(req: Request, env: Env, url: URL, assignmentId: string): P
   return new Response(examPage(lang, assignmentId, rows, meta.scoreboard_visible, meta), {
     headers: { "Content-Type": "text/html; charset=utf-8", "Set-Cookie": langCookie(lang) },
   });
+}
+
+// GET /me/peereval/<course_id> — student peer-evaluation form.
+async function peerEvalForm(req: Request, env: Env, url: URL, courseId: string): Promise<Response> {
+  const s = await requireLogin(req, env);
+  if (s instanceof Response) return s;
+  const studentId = s.nycu!.id;
+  if (!(await isEnrolled(env.DB, courseId, studentId))) return new Response("Forbidden", { status: 403 });
+  const lang = pickLang(url, req.headers.get("Cookie"));
+  const config = await getConfig(env.DB, courseId);
+  const ws = windowState(config, new Date());
+  const ownGroup = await groupForStudent(env.DB, courseId, studentId);
+  const groups = (await listGroups(env.DB, courseId)).filter((g) => g.group_id !== ownGroup);
+  const votes: Record<string, string> = {};
+  for (const v of await getVotesByRater(env.DB, courseId, studentId)) votes[v.group_id] = v.grade;
+  return new Response(peerEvalPage({
+    lang, courseId, studentId, ownGroup, groups, votes, minVotes: config.min_votes,
+    due: config.due_at, readOnly: ws !== "open", state: ws, saved: url.searchParams.get("saved") === "1",
+  }), { headers: { "Content-Type": "text/html; charset=utf-8", "Set-Cookie": langCookie(lang) } });
+}
+
+// POST /me/peereval/<course_id>/submit — body JSON {votes:[{group_id,grade}]}.
+// All-or-nothing: any own-group / unknown-group / invalid-grade vote -> 400.
+async function peerEvalSubmit(req: Request, env: Env, _url: URL, courseId: string): Promise<Response> {
+  const s = await requireLogin(req, env);
+  if (s instanceof Response) return s;
+  const studentId = s.nycu!.id;
+  if (!(await isEnrolled(env.DB, courseId, studentId))) return new Response("Forbidden", { status: 403 });
+  const config = await getConfig(env.DB, courseId);
+  if (windowState(config, new Date()) !== "open") return new Response("Forbidden", { status: 403 });
+  let body: unknown;
+  try { body = await req.json(); } catch { return new Response("Bad Request", { status: 400 }); }
+  const raw = (body as { votes?: unknown } | null)?.votes;
+  if (!Array.isArray(raw)) return new Response("Bad Request", { status: 400 });
+  const ownGroup = await groupForStudent(env.DB, courseId, studentId);
+  const known = new Set((await listGroups(env.DB, courseId)).map((g) => g.group_id));
+  const votes: { group_id: string; grade: string }[] = [];
+  for (const v of raw) {
+    const gid = String((v as { group_id?: unknown })?.group_id ?? "").trim();
+    const grade = String((v as { grade?: unknown })?.grade ?? "");
+    if (!gid || gid === ownGroup || !known.has(gid) || !isValidGrade(grade)) return new Response("Bad Request", { status: 400 });
+    votes.push({ group_id: gid, grade });
+  }
+  await upsertVotes(env.DB, courseId, studentId, votes, new Date().toISOString());
+  return redirect(`/me/peereval/${encodeURIComponent(courseId)}?saved=1`);
 }
 
 // GET /me/exam/<assignment_id>/scoreboard — the student-facing ANONYMISED board

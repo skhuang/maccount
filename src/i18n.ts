@@ -300,6 +300,18 @@ export interface Strings {
   appLoginCs: string;
   appLoginNote: string;
   accountLoginSubtitle: string;
+  peereval_title: string;
+  peereval_intro: string;
+  peereval_progress: string;
+  peereval_progress_of: string;
+  peereval_due: string;
+  peereval_no_due: string;
+  peereval_not_open: string;
+  peereval_closed: string;
+  peereval_save: string;
+  peereval_saved: string;
+  peereval_none: string;
+  peereval_hint: string;
 }
 
 export const T: Record<Lang, Strings> = {
@@ -632,6 +644,18 @@ export const T: Record<Lang, Strings> = {
     appLoginCs: "用 CS 帳號登入",
     appLoginNote: "GitHub / Google 需為已在 maccount 綁定過的帳號。",
     accountLoginSubtitle: "選擇登入方式以返回你的帳號與課程。",
+    peereval_title: "專題互評",
+    peereval_intro: "請為其他組的專題選擇等第；點選按鈕評分，再點一次取消（未評）。截止前可重複修改。",
+    peereval_progress: "已評",
+    peereval_progress_of: "至少",
+    peereval_due: "截止時間",
+    peereval_no_due: "截止時間：未設定",
+    peereval_not_open: "評分尚未開放。",
+    peereval_closed: "評分已截止，僅供檢視。",
+    peereval_save: "儲存評分",
+    peereval_saved: "已儲存。",
+    peereval_none: "目前沒有可評分的組別。",
+    peereval_hint: "未達門檻仍可先儲存草稿。",
   },
   en: {
     acct_title: "My Account",
@@ -962,6 +986,18 @@ export const T: Record<Lang, Strings> = {
     appLoginCs: "Sign in with CS account",
     appLoginNote: "GitHub / Google must be an account already linked in maccount.",
     accountLoginSubtitle: "Choose a sign-in method to return to your account and courses.",
+    peereval_title: "Project peer evaluation",
+    peereval_intro: "Pick a grade for each other group's project. Click a grade to select, click again to clear (unrated). You can edit until the deadline.",
+    peereval_progress: "Rated",
+    peereval_progress_of: "at least",
+    peereval_due: "Due",
+    peereval_no_due: "Due: not set",
+    peereval_not_open: "Rating is not open yet.",
+    peereval_closed: "Rating is closed; view only.",
+    peereval_save: "Save ratings",
+    peereval_saved: "Saved.",
+    peereval_none: "No groups to rate yet.",
+    peereval_hint: "You can save a draft before reaching the minimum.",
   },
 };
 
