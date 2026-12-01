@@ -72,12 +72,12 @@ import {
   bulkEnroll, replaceEnrollments, enrollmentCount, listEnrolledWithBinding, listEnrollments,
   coursesForStudent, studentIdsForMoodleEmail, isEnrolled, type EnrolledStudent,
 } from "./db/enrollments";
-import { replaceGroups, upsertGroups, listGroups, groupForStudent, getVotesByRater, replaceVotesByRater, getConfig } from "./db/peereval";
-import { isValidGrade, windowState } from "./peereval";
-import { toCsv, toRosterCsv, toGithubAccessCsv, type GithubAccessRow } from "./csv";
+import { replaceGroups, upsertGroups, listGroups, groupForStudent, getVotesByRater, replaceVotesByRater, getConfig, setConfig, listVotesForCourse } from "./db/peereval";
+import { isValidGrade, windowState, aggregatePeerEval } from "./peereval";
+import { toCsv, toRosterCsv, toPeerEvalCsv, toGithubAccessCsv, type GithubAccessRow } from "./csv";
 import {
   adminPage, adminHomePage, bindingsPage, orgMembersPage, dashboardPage, examPage, coursePrejoinPage,
-  peerEvalPage, privacyPage, termsPage, scoreboardPage, provisionPage, studentScoreboardPage,
+  peerEvalPage, peerEvalAdminPage, privacyPage, termsPage, scoreboardPage, provisionPage, studentScoreboardPage,
 } from "./html";
 import { pickLang, langCookie } from "./i18n";
 import { accountLoginChooserPage, appLoginChooserPage } from "./ui/app_login";
@@ -1542,6 +1542,9 @@ async function courseAdminRouter(
   if (sub === "" && m === "GET") return await courseAdmin(req, env, url, courseId);
   if (sub === "/scoreboard" && m === "GET") return await courseScoreboard(req, env, url, courseId);
   if (sub === "/scoreboard.csv" && m === "GET") return await courseScoreboardCsv(req, env, url, courseId);
+  if (sub === "/peereval" && m === "GET") return await coursePeerEval(req, env, url, courseId);
+  if (sub === "/peereval.csv" && m === "GET") return await coursePeerEvalCsv(req, env, courseId);
+  if (sub === "/peereval/config" && m === "POST") return await coursePeerEvalConfig(req, env, courseId);
   if (sub === "/provision" && m === "GET") return await courseProvision(req, env, url, courseId);
   if (sub === "/provision/request" && m === "POST") return await courseProvisionRequest(req, env, courseId);
   if (sub === "/export.csv" && m === "GET") return await courseExport(req, env, courseId);
@@ -1628,6 +1631,63 @@ async function courseScoreboardCsv(req: Request, env: Env, url: URL, courseId: s
       "Content-Disposition": `attachment; filename="scoreboard-${aid}.csv"`,
     },
   });
+}
+
+// ── peer evaluation (instructor) ───────────────────────────────────────────
+async function coursePeerEval(req: Request, env: Env, url: URL, courseId: string): Promise<Response> {
+  const s = await requireCourseStaff(req, env, courseId);
+  if (s instanceof Response) return s;
+  const course = await getCourse(env.DB, courseId);
+  if (!course) return new Response("Course not found", { status: 404 });
+  const lang = pickLang(url, req.headers.get("Cookie"));
+  const [groups, votes, config, enrolled] = await Promise.all([
+    listGroups(env.DB, courseId),
+    listVotesForCourse(env.DB, courseId),
+    getConfig(env.DB, courseId),
+    listEnrollments(env.DB, courseId),
+  ]);
+  const perRater = new Map<string, number>();
+  for (const v of votes) perRater.set(v.rater_id, (perRater.get(v.rater_id) ?? 0) + 1);
+  const incompleteCount = enrolled.filter((e) => (perRater.get(e.student_id) ?? 0) < config.min_votes).length;
+  const aggs = aggregatePeerEval(votes, groups);
+  return new Response(
+    peerEvalAdminPage({ lang, courseId, aggs, groups, config, incompleteCount, saved: url.searchParams.get("saved") === "1" }),
+    { headers: { "Content-Type": "text/html; charset=utf-8", "Set-Cookie": langCookie(lang) } },
+  );
+}
+
+async function coursePeerEvalCsv(req: Request, env: Env, courseId: string): Promise<Response> {
+  const s = await requireCourseStaff(req, env, courseId);
+  if (s instanceof Response) return s;
+  const [groups, votes] = await Promise.all([listGroups(env.DB, courseId), listVotesForCourse(env.DB, courseId)]);
+  return new Response(toPeerEvalCsv(aggregatePeerEval(votes, groups), groups), {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="peereval-${courseId}.csv"`,
+    },
+  });
+}
+
+// Empty -> null; has tz offset -> verbatim; bare datetime-local -> Taipei (+08:00).
+function normalizePeerEvalTime(raw: unknown): string | null {
+  const v = typeof raw === "string" ? raw.trim() : "";
+  if (!v) return null;
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(v)) return v;
+  const m = v.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?$/);
+  return m ? `${m[1]}${m[2] ?? ":00"}+08:00` : v;
+}
+
+async function coursePeerEvalConfig(req: Request, env: Env, courseId: string): Promise<Response> {
+  const s = await requireCourseStaff(req, env, courseId);
+  if (s instanceof Response) return s;
+  const form = await req.formData();
+  const mv = parseInt(String(form.get("min_votes") ?? ""), 10);
+  await setConfig(env.DB, courseId, {
+    open_at: normalizePeerEvalTime(form.get("open_at")),
+    due_at: normalizePeerEvalTime(form.get("due_at")),
+    min_votes: Number.isNaN(mv) ? 10 : mv,
+  }, new Date().toISOString());
+  return redirect(`/c/${encodeURIComponent(courseId)}/admin/peereval?saved=1`);
 }
 
 // ── provisioning control plane ────────────────────────────────────────────

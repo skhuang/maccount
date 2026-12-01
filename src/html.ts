@@ -2,8 +2,8 @@ import type { BindingRow } from "./csv";
 import type { GradeRow } from "./db/grades";
 import type { Scoreboard } from "./scoreboard";
 import type { ProvisionRequest } from "./db/provision";
-import type { ProjectGroup } from "./db/peereval";
-import { GRADES } from "./peereval";
+import type { ProjectGroup, PeerEvalConfig } from "./db/peereval";
+import { GRADES, type GroupAgg } from "./peereval";
 import { T, langToggle, type Lang, type Strings } from "./i18n";
 import { accountStatusCard, confirmAttrs, fmtTime, h, helpHint, repoHref, verdictBadge } from "./ui/components";
 import { documentStart } from "./ui/layout";
@@ -866,7 +866,7 @@ ${adminNav}
 <section class="admin-section" id="bindings"><h2 class="with-help">${t.admin_bindings.replace("{n}", String(rows.length))}${helpHint(t.help_bindings, t.help_label)}</h2>
 ${banner}
 ${exportMenu}
-<p><a href="${base}/scoreboard">📊 記分板 / Scoreboard</a>　|　<a href="${base}/provision">🚀 Provisioning 遙控</a></p>
+<p><a href="${base}/scoreboard">📊 記分板 / Scoreboard</a>　|　<a href="${base}/provision">🚀 Provisioning 遙控</a>　|　<a href="${base}/peereval">📝 ${h(t.peereval_admin_link)}</a></p>
 ${rows.length ? tableTools(t, "course-bindings-table", rows.length) : ""}
 <table id="course-bindings-table" class="mobile-compact" border="1" cellpadding="6" cellspacing="0">
 <thead><tr>${sortableTh("NYCU id", 0)}${sortableTh(t.th_name, 1)}${sortableTh("GitHub", 2)}${sortableTh(t.th_github_id, 3, "number", "mobile-secondary")}<th class="mobile-secondary">Google</th>${sortableTh(t.th_updated, 5, "text", "mobile-secondary")}<th class="mobile-only">${lang === "en" ? "Details" : "詳細資料"}</th>${isOwner ? `<th>${t.th_actions}</th>` : ""}</tr></thead>
@@ -1452,5 +1452,52 @@ ${banner ? `<p class="pe-banner" role="status">${banner}</p>` : ""}
 ${groups.length ? rows : `<p class="empty-state">${t.peereval_none}</p>`}
 ${o.readOnly ? "" : `<p><button type="button" id="pe-save">${t.peereval_save}</button></p><p class="field-hint">${t.peereval_hint}</p>`}
 ${script}
+</body></html>`;
+}
+
+// datetime-local value for a stored ISO time (Taipei wall clock), or "".
+function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const m = iso.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})/);
+  return m ? m[1] : "";
+}
+
+export interface PeerEvalAdminOpts {
+  lang: Lang;
+  courseId: string;
+  aggs: GroupAgg[];
+  groups: { group_id: string; title: string }[];
+  config: PeerEvalConfig;
+  incompleteCount: number;
+  saved?: boolean;
+}
+
+// Instructor view: per-group aggregate + round config + CSV link.
+export function peerEvalAdminPage(o: PeerEvalAdminOpts): string {
+  const t = T[o.lang];
+  const base = `/c/${encodeURIComponent(o.courseId)}/admin`;
+  const titles = new Map(o.groups.map((g) => [g.group_id, g.title]));
+  const rows = o.aggs.map((a) => {
+    const dist = GRADES.map((g) => `${h(g)}:${h(a.distribution[g] ?? 0)}`).join(" ");
+    return `<tr><td>${h(a.group_id)}</td><td>${h(titles.get(a.group_id) ?? "")}</td><td>${h(a.count)}</td><td>${h(a.average)}</td><td>${h(a.shrunk)}</td><td>${dist}</td></tr>`;
+  }).join("\n");
+  return `${documentStart(o.lang, h(t.peereval_admin_title), UI_CSS)}
+<body>
+<p style="font-size:.9em"><a href="${base}">← ${h(o.courseId)} ${h(t.peereval_admin_back)}</a></p>
+<h1>${h(t.peereval_admin_title)}</h1>
+${o.saved ? `<p class="alert alert--success" role="status">${h(t.peereval_admin_saved)}</p>` : ""}
+<p>${h(t.peereval_admin_incomplete.replace("{n}", String(o.incompleteCount)))}</p>
+<p><a href="${base}/peereval.csv">⬇ ${h(t.peereval_admin_csv)}</a></p>
+<table class="mobile-card-table" border="1" cellpadding="6" cellspacing="0">
+<thead><tr><th>${h(t.peereval_admin_th_group)}</th><th>${h(t.peereval_admin_th_title)}</th><th>${h(t.peereval_admin_th_count)}</th><th>${h(t.peereval_admin_th_avg)}</th><th>${h(t.peereval_admin_th_shrunk)}</th><th>${h(t.peereval_admin_th_dist)}</th></tr></thead>
+<tbody>${rows}</tbody></table>
+<h2>${h(t.peereval_admin_config)}</h2>
+<form method="POST" action="${base}/peereval/config" style="max-width:none">
+<label>${h(t.peereval_admin_open_at)} <input type="datetime-local" name="open_at" value="${h(toLocalInput(o.config.open_at))}"></label>
+<label>${h(t.peereval_admin_due_at)} <input type="datetime-local" name="due_at" value="${h(toLocalInput(o.config.due_at))}"></label>
+<label>${h(t.peereval_admin_min_votes)} <input type="number" min="0" name="min_votes" value="${h(o.config.min_votes)}"></label>
+<p class="muted text-small">${h(t.peereval_admin_tz)}</p>
+<button type="submit">${h(t.peereval_admin_save)}</button>
+</form>
 </body></html>`;
 }

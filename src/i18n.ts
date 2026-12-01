@@ -312,6 +312,24 @@ export interface Strings {
   peereval_saved: string;
   peereval_none: string;
   peereval_hint: string;
+  peereval_admin_title: string;
+  peereval_admin_link: string;
+  peereval_admin_csv: string;
+  peereval_admin_incomplete: string;
+  peereval_admin_config: string;
+  peereval_admin_open_at: string;
+  peereval_admin_due_at: string;
+  peereval_admin_min_votes: string;
+  peereval_admin_save: string;
+  peereval_admin_saved: string;
+  peereval_admin_th_group: string;
+  peereval_admin_th_title: string;
+  peereval_admin_th_count: string;
+  peereval_admin_th_avg: string;
+  peereval_admin_th_shrunk: string;
+  peereval_admin_th_dist: string;
+  peereval_admin_back: string;
+  peereval_admin_tz: string;
 }
 
 export const T: Record<Lang, Strings> = {
@@ -654,6 +672,24 @@ export const T: Record<Lang, Strings> = {
     peereval_closed: "評分已截止，僅供檢視。",
     peereval_save: "儲存評分",
     peereval_saved: "已儲存。",
+    peereval_admin_title: "同儕互評",
+    peereval_admin_link: "同儕互評統計",
+    peereval_admin_csv: "下載 CSV",
+    peereval_admin_incomplete: "尚未達最低評分數的學生：{n} 人",
+    peereval_admin_config: "評分期間設定",
+    peereval_admin_open_at: "開始時間",
+    peereval_admin_due_at: "截止時間",
+    peereval_admin_min_votes: "最低評分數",
+    peereval_admin_save: "儲存設定",
+    peereval_admin_saved: "設定已儲存。",
+    peereval_admin_th_group: "組別",
+    peereval_admin_th_title: "題目",
+    peereval_admin_th_count: "評分數 N",
+    peereval_admin_th_avg: "平均",
+    peereval_admin_th_shrunk: "收縮後",
+    peereval_admin_th_dist: "分布",
+    peereval_admin_back: "返回",
+    peereval_admin_tz: "時間以台北時間（+08:00）解讀",
     peereval_none: "目前沒有可評分的組別。",
     peereval_hint: "未達門檻仍可先儲存草稿。",
   },
@@ -996,6 +1032,24 @@ export const T: Record<Lang, Strings> = {
     peereval_closed: "Rating is closed; view only.",
     peereval_save: "Save ratings",
     peereval_saved: "Saved.",
+    peereval_admin_title: "Peer Evaluation",
+    peereval_admin_link: "Peer Evaluation results",
+    peereval_admin_csv: "Download CSV",
+    peereval_admin_incomplete: "Students below the minimum votes: {n}",
+    peereval_admin_config: "Round settings",
+    peereval_admin_open_at: "Open at",
+    peereval_admin_due_at: "Due at",
+    peereval_admin_min_votes: "Minimum votes",
+    peereval_admin_save: "Save settings",
+    peereval_admin_saved: "Settings saved.",
+    peereval_admin_th_group: "Group",
+    peereval_admin_th_title: "Title",
+    peereval_admin_th_count: "Votes N",
+    peereval_admin_th_avg: "Average",
+    peereval_admin_th_shrunk: "Shrunk",
+    peereval_admin_th_dist: "Distribution",
+    peereval_admin_back: "Back",
+    peereval_admin_tz: "Times are interpreted as Taipei time (+08:00)",
     peereval_none: "No groups to rate yet.",
     peereval_hint: "You can save a draft before reaching the minimum.",
   },
