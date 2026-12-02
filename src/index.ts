@@ -2186,14 +2186,24 @@ async function enrollmentsIngest(req: Request, env: Env): Promise<Response> {
 }
 
 // Trusted push of project groups (+ members) from seminar-moodle for peer
-// evaluation. Deliberately does NOT require a pre-existing `courses` row.
+// evaluation. Accepts `course_id` directly, or `moodle_course_id` which is
+// resolved via courses.moodle_course_id (mirrors `enrollmentsIngest`), so the
+// pusher can send the Moodle numeric id it already has. When course_id is given
+// it does NOT require a pre-existing `courses` row.
 async function groupsIngest(req: Request, env: Env): Promise<Response> {
   if (!bearerOk(req, env)) return new Response("Unauthorized", { status: 401 });
   const body = (await req.json().catch(() => null)) as
-    | { course_id?: unknown; groups?: unknown; replace?: unknown }
+    | { course_id?: unknown; moodle_course_id?: unknown; groups?: unknown; replace?: unknown }
     | null;
-  const courseId = typeof body?.course_id === "string" ? body.course_id.trim() : "";
-  if (!courseId || !Array.isArray(body?.groups)) return new Response("Bad request", { status: 400 });
+  if (!Array.isArray(body?.groups)) return new Response("Bad request", { status: 400 });
+  let courseId = typeof body?.course_id === "string" ? body.course_id.trim() : "";
+  const moodleId = body?.moodle_course_id != null ? String(body.moodle_course_id).trim() : "";
+  if (!courseId && moodleId) {
+    const c = await getCourseByMoodleId(env.DB, moodleId);
+    if (!c) return new Response(`No course mapped to moodle_course_id ${moodleId}`, { status: 404 });
+    courseId = c.course_id;
+  }
+  if (!courseId) return new Response("Bad request", { status: 400 });
   const groups: { group_id: string; title: string; members: string[] }[] = [];
   let memberCount = 0;
   for (const g of body!.groups as unknown[]) {

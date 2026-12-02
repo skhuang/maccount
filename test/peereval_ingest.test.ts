@@ -2,11 +2,12 @@ import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { env, applyD1Migrations } from "cloudflare:test";
 import worker from "../src/index";
 import { groupForStudent, listGroups } from "../src/db/peereval";
+import { upsertCourse } from "../src/db/courses";
 import type { Env } from "../src/env";
 
 beforeAll(async () => { await applyD1Migrations(env.DB, env.TEST_MIGRATIONS); });
 beforeEach(async () => {
-  for (const t of ["group_members", "project_groups", "peer_eval_votes", "peer_eval_config"])
+  for (const t of ["group_members", "project_groups", "peer_eval_votes", "peer_eval_config", "courses"])
     await env.DB.prepare(`DELETE FROM ${t}`).run();
 });
 
@@ -40,6 +41,18 @@ describe("POST /api/groups/ingest", () => {
     await post({ course_id: "sw", groups: [{ group_id: "Group2", title: "T2", members: ["s2"] }] }, auth());
     expect(await groupForStudent(env.DB, "sw", "s1")).toBe("Group1");
     expect(await groupForStudent(env.DB, "sw", "s2")).toBe("Group2");
+  });
+  it("resolves moodle_course_id to the mapped course (like enrollments ingest)", async () => {
+    await upsertCourse(env.DB, { course_id: "sw", name: "SW", moodle_course_id: "25872" }, "t");
+    const r = await post({ moodle_course_id: "25872", replace: true,
+      groups: [{ group_id: "Group1", title: "T1", members: ["s1"] }] }, auth());
+    expect(r.status).toBe(200);
+    expect(await groupForStudent(env.DB, "sw", "s1")).toBe("Group1");
+  });
+  it("unmapped moodle_course_id is 404", async () => {
+    const r = await post({ moodle_course_id: "99999",
+      groups: [{ group_id: "G1", title: "", members: [] }] }, auth());
+    expect(r.status).toBe(404);
   });
   it("without token is 401", async () => {
     expect((await post({ course_id: "sw", groups: [] })).status).toBe(401);
