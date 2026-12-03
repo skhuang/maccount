@@ -1,3 +1,4 @@
+import { GRADES, type GroupAgg } from "./peereval";
 export interface BindingRow {
   nycu_id: string;
   nycu_name: string | null;
@@ -19,6 +20,20 @@ export interface BindingRow {
 function esc(v: unknown): string {
   const s = v == null ? "" : String(v);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export function toPeerEvalCsv(
+  aggs: GroupAgg[], groups: { group_id: string; title: string }[],
+): string {
+  const titles = new Map(groups.map((g) => [g.group_id, g.title]));
+  const lines = [["group_id", "title", "count", "average", "shrunk", ...GRADES].map(esc).join(",")];
+  for (const a of aggs) {
+    lines.push(
+      [a.group_id, titles.get(a.group_id) ?? "", a.count, a.average, a.shrunk, ...GRADES.map((g) => a.distribution[g] ?? 0)]
+        .map(esc).join(","),
+    );
+  }
+  return lines.join("\n") + "\n";
 }
 
 export function toCsv(rows: BindingRow[]): string {

@@ -2,6 +2,8 @@ import type { BindingRow } from "./csv";
 import type { GradeRow } from "./db/grades";
 import type { Scoreboard } from "./scoreboard";
 import type { ProvisionRequest } from "./db/provision";
+import type { ProjectGroup, PeerEvalConfig } from "./db/peereval";
+import { GRADES, type GroupAgg } from "./peereval";
 import { T, langToggle, type Lang, type Strings } from "./i18n";
 import { accountStatusCard, confirmAttrs, fmtTime, h, helpHint, repoHref, verdictBadge } from "./ui/components";
 import { documentStart } from "./ui/layout";
@@ -864,7 +866,7 @@ ${adminNav}
 <section class="admin-section" id="bindings"><h2 class="with-help">${t.admin_bindings.replace("{n}", String(rows.length))}${helpHint(t.help_bindings, t.help_label)}</h2>
 ${banner}
 ${exportMenu}
-<p><a href="${base}/scoreboard">📊 記分板 / Scoreboard</a>　|　<a href="${base}/provision">🚀 Provisioning 遙控</a></p>
+<p><a href="${base}/scoreboard">📊 記分板 / Scoreboard</a>　|　<a href="${base}/provision">🚀 Provisioning 遙控</a>　|　<a href="${base}/peereval">📝 ${h(t.peereval_admin_link)}</a></p>
 ${rows.length ? tableTools(t, "course-bindings-table", rows.length) : ""}
 <table id="course-bindings-table" class="mobile-compact" border="1" cellpadding="6" cellspacing="0">
 <thead><tr>${sortableTh("NYCU id", 0)}${sortableTh(t.th_name, 1)}${sortableTh("GitHub", 2)}${sortableTh(t.th_github_id, 3, "number", "mobile-secondary")}<th class="mobile-secondary">Google</th>${sortableTh(t.th_updated, 5, "text", "mobile-secondary")}<th class="mobile-only">${lang === "en" ? "Details" : "詳細資料"}</th>${isOwner ? `<th>${t.th_actions}</th>` : ""}</tr></thead>
@@ -1391,5 +1393,111 @@ ${accountStatusCard(t, t.cs, binding?.cs_account, "/auth/cs/start", t.bind_cs_ac
 ${formsHtml}
 ${legalFooter(t)}
 ${uiEnhancements(t)}
+</body></html>`;
+}
+
+export interface PeerEvalPageOpts {
+  lang: Lang;
+  courseId: string;
+  studentId: string;
+  ownGroup: string | null;
+  groups: ProjectGroup[];
+  votes: Record<string, string>;
+  minVotes: number;
+  due: string | null;
+  readOnly: boolean;
+  state?: "before" | "open" | "closed";
+  saved?: boolean;
+}
+
+// Student peer-eval form: one row per group (own group already filtered out by
+// the caller, filtered again here defensively), 7 grade buttons per row.
+export function peerEvalPage(o: PeerEvalPageOpts): string {
+  const t = T[o.lang];
+  const groups = o.groups.filter((g) => g.group_id !== o.ownGroup);
+  const rated = groups.filter((g) => o.votes[g.group_id] && GRADES.includes(o.votes[g.group_id])).length;
+  const banner = o.state === "before" ? t.peereval_not_open
+    : o.readOnly ? t.peereval_closed : "";
+  const dueTxt = o.due ? `${t.peereval_due}：${h(fmtTime(o.due))}` : t.peereval_no_due;
+  const rows = groups.map((g) => {
+    const cur = o.votes[g.group_id] ?? "";
+    const btns = GRADES.map((gr) =>
+      `<button type="button" class="pe-g${gr === cur ? " pe-sel" : ""}" data-grade="${h(gr)}" aria-pressed="${gr === cur}"${o.readOnly ? " disabled" : ""}>${h(gr)}</button>`).join("");
+    return `<section class="pe-row" data-group="${h(g.group_id)}" data-grade="${h(cur)}"><h3>${h(g.group_id)}</h3><p class="pe-title">${h(g.title)}</p><div class="pe-grades">${btns}</div></section>`;
+  }).join("\n");
+  const css = `.pe-bar{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:.6rem 0;font-weight:600}
+.pe-banner{padding:.6rem .8rem;border-radius:8px;background:var(--warning-soft);margin:.75rem 0}
+.pe-row{padding:.9rem 0;border-bottom:1px solid var(--line)}.pe-row h3{margin:0}.pe-title{margin:.2rem 0 .6rem;color:var(--muted)}
+.pe-grades{display:grid;grid-template-columns:repeat(auto-fit,minmax(3.2rem,1fr));gap:.4rem}
+.pe-g{min-height:46px;background:#fff;color:var(--brand);border-color:var(--line)}.pe-g:hover{background:var(--surface-soft);color:var(--brand-hover)}
+.pe-g.pe-sel,.pe-g.pe-sel:hover{background:var(--brand);color:#fff}.pe-g:disabled{opacity:.6;cursor:default}`;
+  const script = `<script>(function(){var min=${Number(o.minVotes) || 0};var rows=document.querySelectorAll('.pe-row');var cnt=document.getElementById('pe-count');
+function upd(){var n=0;rows.forEach(function(r){if(r.dataset.grade)n++;});cnt.textContent=n;}
+rows.forEach(function(r){r.addEventListener('click',function(e){var b=e.target.closest('.pe-g');if(!b||b.disabled)return;var on=b.classList.contains('pe-sel');
+r.querySelectorAll('.pe-g').forEach(function(x){x.classList.remove('pe-sel');x.setAttribute('aria-pressed','false');});
+if(on){r.dataset.grade='';}else{b.classList.add('pe-sel');b.setAttribute('aria-pressed','true');r.dataset.grade=b.dataset.grade;}upd();});});
+var save=document.getElementById('pe-save');if(save)save.addEventListener('click',function(){var v=[];rows.forEach(function(r){if(r.dataset.grade)v.push({group_id:r.dataset.group,grade:r.dataset.grade});});
+save.disabled=true;fetch(location.pathname+'/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({votes:v})}).then(function(res){if(res.ok){location.href=res.url;}else{save.disabled=false;alert('Error '+res.status);}}).catch(function(){save.disabled=false;});});
+upd();})();</script>`;
+  return `${documentStart(o.lang, h(t.peereval_title), UI_CSS)}
+<style>${css}</style>
+<body>
+<header class="topbar"><div>${langToggle(`/me/peereval/${encodeURIComponent(o.courseId)}`, o.lang)}</div><div class="topbar__actions"><a href="/me">${t.acct_heading}</a><a href="/logout">${t.logout}</a></div></header>
+<h1>${h(t.peereval_title)}</h1>
+<p class="identity__meta">${t.student_id}：<b>${h(o.studentId)}</b> · ${dueTxt}</p>
+${o.saved ? `<p class="alert alert--success" role="status">${t.peereval_saved}</p>` : ""}
+${banner ? `<p class="pe-banner" role="status">${banner}</p>` : ""}
+<p>${t.peereval_intro}</p>
+<div class="pe-bar" aria-live="polite">${t.peereval_progress} <span id="pe-count">${rated}</span>／${t.peereval_progress_of} ${Number(o.minVotes) || 0}</div>
+${groups.length ? rows : `<p class="empty-state">${t.peereval_none}</p>`}
+${o.readOnly ? "" : `<p><button type="button" id="pe-save">${t.peereval_save}</button></p><p class="field-hint">${t.peereval_hint}</p>`}
+${script}
+</body></html>`;
+}
+
+// datetime-local value for a stored ISO time (Taipei wall clock), or "".
+function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const m = iso.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})/);
+  return m ? m[1] : "";
+}
+
+export interface PeerEvalAdminOpts {
+  lang: Lang;
+  courseId: string;
+  aggs: GroupAgg[];
+  groups: { group_id: string; title: string }[];
+  config: PeerEvalConfig;
+  incompleteCount: number;
+  saved?: boolean;
+}
+
+// Instructor view: per-group aggregate + round config + CSV link.
+export function peerEvalAdminPage(o: PeerEvalAdminOpts): string {
+  const t = T[o.lang];
+  const base = `/c/${encodeURIComponent(o.courseId)}/admin`;
+  const titles = new Map(o.groups.map((g) => [g.group_id, g.title]));
+  const rows = o.aggs.map((a) => {
+    const dist = GRADES.map((g) => `${h(g)}:${h(a.distribution[g] ?? 0)}`).join(" ");
+    return `<tr><td>${h(a.group_id)}</td><td>${h(titles.get(a.group_id) ?? "")}</td><td>${h(a.count)}</td><td>${h(a.average)}</td><td>${h(a.shrunk)}</td><td>${dist}</td></tr>`;
+  }).join("\n");
+  return `${documentStart(o.lang, h(t.peereval_admin_title), UI_CSS)}
+<body>
+<p style="font-size:.9em"><a href="${base}">← ${h(o.courseId)} ${h(t.peereval_admin_back)}</a></p>
+<h1>${h(t.peereval_admin_title)}</h1>
+${o.saved ? `<p class="alert alert--success" role="status">${h(t.peereval_admin_saved)}</p>` : ""}
+<p>${h(t.peereval_admin_incomplete.replace("{n}", String(o.incompleteCount)))}</p>
+<p><a href="${base}/peereval.csv">⬇ ${h(t.peereval_admin_csv)}</a></p>
+<table class="mobile-card-table" border="1" cellpadding="6" cellspacing="0">
+<thead><tr><th>${h(t.peereval_admin_th_group)}</th><th>${h(t.peereval_admin_th_title)}</th><th>${h(t.peereval_admin_th_count)}</th><th>${h(t.peereval_admin_th_avg)}</th><th>${h(t.peereval_admin_th_shrunk)}</th><th>${h(t.peereval_admin_th_dist)}</th></tr></thead>
+<tbody>${rows}</tbody></table>
+<h2>${h(t.peereval_admin_config)}</h2>
+<form method="POST" action="${base}/peereval/config" style="max-width:none">
+<label>${h(t.peereval_admin_open_at)} <input type="datetime-local" name="open_at" value="${h(toLocalInput(o.config.open_at))}"></label>
+<label>${h(t.peereval_admin_due_at)} <input type="datetime-local" name="due_at" value="${h(toLocalInput(o.config.due_at))}"></label>
+<label>${h(t.peereval_admin_min_votes)} <input type="number" min="0" name="min_votes" value="${h(o.config.min_votes)}"></label>
+<p class="muted text-small">${h(t.peereval_admin_tz)}</p>
+<button type="submit">${h(t.peereval_admin_save)}</button>
+</form>
 </body></html>`;
 }
