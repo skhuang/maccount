@@ -314,6 +314,11 @@ export interface Strings {
   peereval_hint: string;
   peereval_ref: string;
   peereval_admin_ref_url: string;
+  peereval_student_heading: string;
+  peereval_go: string;
+  peereval_state_open: string;
+  peereval_state_before: string;
+  peereval_state_closed: string;
   pv_participation: string;
   pv_enrolled: string;
   pv_participated: string;
@@ -704,6 +709,11 @@ export const T: Record<Lang, Strings> = {
     peereval_hint: "未達門檻仍可先儲存草稿。",
     peereval_ref: "所有學生報告（參考資料）",
     peereval_admin_ref_url: "參考連結（顯示於學生評分頁上方）",
+    peereval_student_heading: "同儕互評",
+    peereval_go: "前往評分",
+    peereval_state_open: "開放中",
+    peereval_state_before: "即將開放",
+    peereval_state_closed: "已截止（可檢視）",
     pv_participation: "參與度",
     pv_enrolled: "選課人數",
     pv_participated: "已參與（≥1）",
@@ -1074,6 +1084,11 @@ export const T: Record<Lang, Strings> = {
     peereval_hint: "You can save a draft before reaching the minimum.",
     peereval_ref: "All student reports (reference)",
     peereval_admin_ref_url: "Reference link (shown atop the student form)",
+    peereval_student_heading: "Peer evaluation",
+    peereval_go: "Open evaluation",
+    peereval_state_open: "Open",
+    peereval_state_before: "Opening soon",
+    peereval_state_closed: "Closed (view only)",
     pv_participation: "Participation",
     pv_enrolled: "Enrolled",
     pv_participated: "Participated (≥1)",

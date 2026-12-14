@@ -461,6 +461,23 @@ describe("dashboardPage", () => {
     expect(html).toContain("2026/06/24 10:00");
   });
 
+  it("renders the peer-eval entry with a state badge and due time", () => {
+    const base = (pe: Record<string, { state: "before" | "open" | "closed"; due: string | null }>) =>
+      dashboardPage(
+        "zh", { id: "0856001", name: "學生" }, null, [grade], false, {}, [],
+        { "ds-2026": "資料結構 2026" }, [{ course_id: "ds-2026", name: "資料結構 2026" }],
+        {}, {}, {}, "ds-2026", {}, pe,
+      );
+    const open = base({ "ds-2026": { state: "open", due: "2026-12-29T23:59:00+08:00" } });
+    expect(open).toContain('href="/me/peereval/ds-2026"');
+    expect(open).toContain("同儕互評");
+    expect(open).toContain('class="badge badge--success">開放中');
+    expect(open).toContain("2026/12/29");
+    expect(base({ "ds-2026": { state: "before", due: null } })).toContain('class="badge badge--neutral">即將開放');
+    expect(base({ "ds-2026": { state: "closed", due: null } })).toContain('class="badge badge--warning">已截止');
+    expect(base({}).includes('href="/me/peereval/ds-2026"')).toBe(false);
+  });
+
   it("keeps unknown verdict text escaped and uses a warning badge", () => {
     const html = dashboardPage(
       "en", { id: "0856001", name: "Student" }, null,

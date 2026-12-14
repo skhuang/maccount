@@ -913,6 +913,9 @@ export function dashboardPage(
   examWindows: Record<string, ExamWindow> = {},
   selectedCourseId: string | null = null,
   lineGroupByCourse: Record<string, string> = {},
+  // Peer-eval entry per course — present only for courses that have groups
+  // defined (the signal peer-eval is live). State drives the badge/CTA.
+  peerEvalByCourse: Record<string, { state: "before" | "open" | "closed"; due: string | null }> = {},
 ): string {
   const t = T[lang];
   const accountCards = `<div class="account-grid${binding?.github_login && binding?.google_email ? " account-grid--complete" : ""}" aria-label="${t.acct_heading}">
@@ -1027,6 +1030,17 @@ ${courseTable(labRows)}</section>`
     return `<section class="course-card__section"><h4 class="course-card__section-title">${t.forms_student_heading}</h4>
 <ul>${fs.map((f) => `<li>${linkOrText(f.url, f.title)}</li>`).join("")}</ul></section>`;
   };
+  // Peer-evaluation entry for the course (shown only when groups exist). Students
+  // open it in any state: "open" to rate, "before"/"closed" to preview/review.
+  const peerEvalFor = (cid: string) => {
+    const pe = peerEvalByCourse[cid];
+    if (!pe) return "";
+    const tone = pe.state === "open" ? "success" : pe.state === "before" ? "neutral" : "warning";
+    const label = pe.state === "open" ? t.peereval_state_open : pe.state === "before" ? t.peereval_state_before : t.peereval_state_closed;
+    const due = pe.due ? ` <span class="course-card__meta">${t.peereval_due}：${h(fmtTime(pe.due))}</span>` : "";
+    return `<section class="course-card__section"><h4 class="course-card__section-title">${t.peereval_student_heading}</h4>
+<p><a class="button button--secondary" href="/me/peereval/${encodeURIComponent(cid)}">${t.peereval_go} →</a> <span class="badge badge--${tone}">${label}</span>${due}</p></section>`;
+  };
   const courseView = (cid: string, details: boolean) => {
           const rs = gradesByCourse.get(cid) ?? [];
           const completed = rs.filter((g) => g.verdict != null || g.score != null).length;
@@ -1045,6 +1059,8 @@ ${courseTable(labRows)}</section>`
           if (rs.length) parts.push(courseSummary(rs), courseBlock(rs));
           const fhtml = formsFor(cid);
           if (fhtml) parts.push(fhtml);
+          const pehtml = peerEvalFor(cid);
+          if (pehtml) parts.push(pehtml);
           const inner = parts.length ? parts.join("") : `<p class="empty-state">${t.course_no_data}</p>`;
           const status = `${deadline ? `<span class="badge badge--${deadline.tone}">${deadline.label}</span>` : ""}${rs.length ? `<span class="badge badge--${completed === rs.length ? "success" : "warning"}">${completed} / ${rs.length}</span>` : ""}`;
           if (!details) {

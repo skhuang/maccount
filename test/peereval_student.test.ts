@@ -109,6 +109,27 @@ describe("peer-eval student form", () => {
     expect(html).not.toContain("<script>alert(1)");
     expect(html).toContain("&lt;script&gt;");
   });
+  it("surfaces a peer-eval entry on the course dashboard when groups exist", async () => {
+    const r = await worker.fetch(new Request("https://x/me?course=sw", { headers: { Cookie: await loggedInCookie(E, "s1") } }), E);
+    const html = await r.text();
+    expect(html).toContain('href="/me/peereval/sw"');
+    expect(html).toContain("同儕互評");
+    expect(html).toContain("開放中"); // no window configured -> open
+  });
+  it("hides the peer-eval entry for an enrolled course without groups", async () => {
+    await upsertCourse(env.DB, { course_id: "sw2", name: "SW2" } as never, "t");
+    await enroll(env.DB, "sw2", "s1", "student", "t");
+    const r = await worker.fetch(new Request("https://x/me?course=sw2", { headers: { Cookie: await loggedInCookie(E, "s1") } }), E);
+    const html = await r.text();
+    expect(html).not.toContain('href="/me/peereval/sw2"');
+  });
+  it("marks the peer-eval entry closed after due_at", async () => {
+    await setConfig(env.DB, "sw", { open_at: null, due_at: "2000-01-01T00:00:00+08:00", min_votes: 10, ref_url: null }, "t");
+    const r = await worker.fetch(new Request("https://x/me?course=sw", { headers: { Cookie: await loggedInCookie(E, "s1") } }), E);
+    const html = await r.text();
+    expect(html).toContain('href="/me/peereval/sw"');
+    expect(html).toContain("已截止");
+  });
   it("non-enrolled student gets 403 on GET and POST", async () => {
     const c = await loggedInCookie(E, "stranger");
     const g = await worker.fetch(new Request("https://x/me/peereval/sw", { headers: { Cookie: c } }), E);
