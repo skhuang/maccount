@@ -893,6 +893,17 @@ async function mePage(req: Request, env: Env, url: URL): Promise<Response> {
   for (const w of await listAssignmentWindows(env.DB, displayIds)) {
     examWindows[`${w.course_id}/${w.assignment_id}`] = { open_at: w.open_at, due_at: w.due_at };
   }
+  // Peer-evaluation entry per enrolled course that has groups defined (groups
+  // are the signal peer-eval is live). The form itself gates by enrollment, so
+  // scope to enrolled courses here too. State/due drive the dashboard badge.
+  const now = new Date();
+  const peerEvalByCourse: Record<string, { state: "before" | "open" | "closed"; due: string | null }> = {};
+  await Promise.all(enrolledIds.map(async (cid) => {
+    const groups = await listGroups(env.DB, cid);
+    if (!groups.length) return;
+    const cfg = await getConfig(env.DB, cid);
+    peerEvalByCourse[cid] = { state: windowState(cfg, now), due: cfg.due_at };
+  }));
   const flash = {
     bound: url.searchParams.get("bound") === "1",
     gbound: url.searchParams.get("gbound") === "1",
@@ -909,7 +920,8 @@ async function mePage(req: Request, env: Env, url: URL): Promise<Response> {
   // Show the admin link to owners AND staff-table members (of any course).
   const staff = isAdmin(env, studentId) || (await isStaffAnywhere(env.DB, studentId));
   const html = dashboardPage(lang, s.nycu!, binding, grades, staff, flash, orgJoins, courseNames,
-    enrolledCourses, formsByCourse, meetByCourse, examWindows, url.searchParams.get("course"), lineGroupByCourse);
+    enrolledCourses, formsByCourse, meetByCourse, examWindows, url.searchParams.get("course"), lineGroupByCourse,
+    peerEvalByCourse);
   return new Response(html, {
     headers: { "Content-Type": "text/html; charset=utf-8", "Set-Cookie": langCookie(lang) },
   });
