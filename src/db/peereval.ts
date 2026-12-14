@@ -8,6 +8,7 @@ export interface PeerEvalConfig {
   open_at: string | null;
   due_at: string | null;
   min_votes: number;
+  ref_url: string | null;
 }
 export interface GroupInput { group_id: string; title: string; members: string[] }
 
@@ -126,22 +127,22 @@ export async function listVotesForCourse(db: D1Database, courseId: string): Prom
 export async function getConfig(db: D1Database, courseId: string): Promise<PeerEvalConfig> {
   const course = t(courseId);
   const row = await db
-    .prepare("SELECT course_id, open_at, due_at, min_votes FROM peer_eval_config WHERE course_id = ?")
+    .prepare("SELECT course_id, open_at, due_at, min_votes, ref_url FROM peer_eval_config WHERE course_id = ?")
     .bind(course)
     .first<PeerEvalConfig>();
-  return row ?? { course_id: course, open_at: null, due_at: null, min_votes: 10 };
+  return row ?? { course_id: course, open_at: null, due_at: null, min_votes: 10, ref_url: null };
 }
 
 export async function setConfig(
   db: D1Database, courseId: string,
-  cfg: { open_at: string | null; due_at: string | null; min_votes: number }, now: string,
+  cfg: { open_at: string | null; due_at: string | null; min_votes: number; ref_url: string | null }, now: string,
 ): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO peer_eval_config (course_id, open_at, due_at, min_votes, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?5)
-       ON CONFLICT(course_id) DO UPDATE SET open_at = ?2, due_at = ?3, min_votes = ?4, updated_at = ?5`,
+      `INSERT INTO peer_eval_config (course_id, open_at, due_at, min_votes, ref_url, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?6, ?5, ?5)
+       ON CONFLICT(course_id) DO UPDATE SET open_at = ?2, due_at = ?3, min_votes = ?4, ref_url = ?6, updated_at = ?5`,
     )
-    .bind(t(courseId), cfg.open_at, cfg.due_at, cfg.min_votes, now)
+    .bind(t(courseId), cfg.open_at, cfg.due_at, cfg.min_votes, now, cfg.ref_url)
     .run();
 }

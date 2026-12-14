@@ -45,6 +45,26 @@ describe("peer-eval student form", () => {
     expect((await submit([{ group_id: "Group1", grade: "A" }])).status).toBe(400);
     expect((await getVotesByRater(env.DB, "sw", "s1")).length).toBe(0);
   });
+  it("shows the reference link above the form when ref_url is set", async () => {
+    await setConfig(env.DB, "sw", { open_at: null, due_at: null, min_votes: 10, ref_url: "https://drive.google.com/drive/folders/abc" }, "t");
+    const r = await worker.fetch(new Request("https://x/me/peereval/sw", { headers: { Cookie: await loggedInCookie(E, "s1") } }), E);
+    const html = await r.text();
+    expect(html).toContain('href="https://drive.google.com/drive/folders/abc"');
+    expect(html).toContain('class="pe-ref"');
+    // the reference element sits above the first grading row (reference first)
+    expect(html.indexOf('class="pe-ref"')).toBeLessThan(html.indexOf('class="pe-row"'));
+  });
+  it("renders no reference link when ref_url is unset", async () => {
+    const r = await worker.fetch(new Request("https://x/me/peereval/sw", { headers: { Cookie: await loggedInCookie(E, "s1") } }), E);
+    expect(await r.text()).not.toContain('class="pe-ref"');
+  });
+  it("never renders a non-http ref_url (defence-in-depth)", async () => {
+    await setConfig(env.DB, "sw", { open_at: null, due_at: null, min_votes: 10, ref_url: "javascript:alert(1)" }, "t");
+    const r = await worker.fetch(new Request("https://x/me/peereval/sw", { headers: { Cookie: await loggedInCookie(E, "s1") } }), E);
+    const html = await r.text();
+    expect(html).not.toContain("javascript:alert(1)");
+    expect(html).not.toContain('class="pe-ref"');
+  });
   it("upserts valid votes, editable; invalid grade rejected", async () => {
     const r1 = await submit([{ group_id: "Group2", grade: "A" }]);
     expect(r1.status).toBe(302);
@@ -56,7 +76,7 @@ describe("peer-eval student form", () => {
     expect((await submit([{ group_id: "Group2", grade: "Z" }])).status).toBe(400);
   });
   it("POST rejected after due_at", async () => {
-    await setConfig(env.DB, "sw", { open_at: null, due_at: "2000-01-01T00:00:00+08:00", min_votes: 10 }, "t");
+    await setConfig(env.DB, "sw", { open_at: null, due_at: "2000-01-01T00:00:00+08:00", min_votes: 10, ref_url: null }, "t");
     expect((await submit([{ group_id: "Group2", grade: "A" }])).status).toBe(403);
   });
   it("empty submission clears all votes; partial resubmit drops the rest", async () => {

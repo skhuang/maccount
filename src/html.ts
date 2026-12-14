@@ -1405,6 +1405,7 @@ export interface PeerEvalPageOpts {
   votes: Record<string, string>;
   minVotes: number;
   due: string | null;
+  refUrl?: string | null;
   readOnly: boolean;
   state?: "before" | "open" | "closed";
   saved?: boolean;
@@ -1419,13 +1420,16 @@ export function peerEvalPage(o: PeerEvalPageOpts): string {
   const banner = o.state === "before" ? t.peereval_not_open
     : o.readOnly ? t.peereval_closed : "";
   const dueTxt = o.due ? `${t.peereval_due}：${h(fmtTime(o.due))}` : t.peereval_no_due;
+  // Only render an http(s) link (defence-in-depth; the handler already filters).
+  const refOk = !!o.refUrl && /^https?:\/\//i.test(o.refUrl);
   const rows = groups.map((g) => {
     const cur = o.votes[g.group_id] ?? "";
     const btns = GRADES.map((gr) =>
       `<button type="button" class="pe-g${gr === cur ? " pe-sel" : ""}" data-grade="${h(gr)}" aria-pressed="${gr === cur}"${o.readOnly ? " disabled" : ""}>${h(gr)}</button>`).join("");
     return `<section class="pe-row" data-group="${h(g.group_id)}" data-grade="${h(cur)}"><h3>${h(g.group_id)}</h3><p class="pe-title">${h(g.title)}</p><div class="pe-grades">${btns}</div></section>`;
   }).join("\n");
-  const css = `.pe-bar{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:.6rem 0;font-weight:600}
+  const css = `.pe-ref{margin:.5rem 0 .9rem;padding:.6rem .8rem;border-radius:8px;background:var(--surface-soft);border:1px solid var(--line)}.pe-ref a{font-weight:600}
+.pe-bar{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:.6rem 0;font-weight:600}
 .pe-banner{padding:.6rem .8rem;border-radius:8px;background:var(--warning-soft);margin:.75rem 0}
 .pe-row{padding:.9rem 0;border-bottom:1px solid var(--line)}.pe-row h3{margin:0}.pe-title{margin:.2rem 0 .6rem;color:var(--muted)}
 .pe-grades{display:grid;grid-template-columns:repeat(auto-fit,minmax(3.2rem,1fr));gap:.4rem}
@@ -1448,6 +1452,7 @@ upd();})();</script>`;
 ${o.saved ? `<p class="alert alert--success" role="status">${t.peereval_saved}</p>` : ""}
 ${banner ? `<p class="pe-banner" role="status">${banner}</p>` : ""}
 <p>${t.peereval_intro}</p>
+${refOk ? `<p class="pe-ref"><a href="${h(o.refUrl!)}" target="_blank" rel="noopener noreferrer">📄 ${h(t.peereval_ref)}</a></p>` : ""}
 <div class="pe-bar" aria-live="polite">${t.peereval_progress} <span id="pe-count">${rated}</span>／${t.peereval_progress_of} ${Number(o.minVotes) || 0}</div>
 ${groups.length ? rows : `<p class="empty-state">${t.peereval_none}</p>`}
 ${o.readOnly ? "" : `<p><button type="button" id="pe-save">${t.peereval_save}</button></p><p class="field-hint">${t.peereval_hint}</p>`}
@@ -1496,6 +1501,7 @@ ${o.saved ? `<p class="alert alert--success" role="status">${h(t.peereval_admin_
 <label>${h(t.peereval_admin_open_at)} <input type="datetime-local" name="open_at" value="${h(toLocalInput(o.config.open_at))}"></label>
 <label>${h(t.peereval_admin_due_at)} <input type="datetime-local" name="due_at" value="${h(toLocalInput(o.config.due_at))}"></label>
 <label>${h(t.peereval_admin_min_votes)} <input type="number" min="0" name="min_votes" value="${h(o.config.min_votes)}"></label>
+<label>${h(t.peereval_admin_ref_url)} <input type="url" name="ref_url" value="${h(o.config.ref_url ?? "")}" placeholder="https://…"></label>
 <p class="muted text-small">${h(t.peereval_admin_tz)}</p>
 <button type="submit">${h(t.peereval_admin_save)}</button>
 </form>

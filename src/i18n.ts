@@ -312,6 +312,8 @@ export interface Strings {
   peereval_saved: string;
   peereval_none: string;
   peereval_hint: string;
+  peereval_ref: string;
+  peereval_admin_ref_url: string;
   peereval_admin_title: string;
   peereval_admin_link: string;
   peereval_admin_csv: string;
@@ -692,6 +694,8 @@ export const T: Record<Lang, Strings> = {
     peereval_admin_tz: "時間以台北時間（+08:00）解讀",
     peereval_none: "目前沒有可評分的組別。",
     peereval_hint: "未達門檻仍可先儲存草稿。",
+    peereval_ref: "所有學生報告（參考資料）",
+    peereval_admin_ref_url: "參考連結（顯示於學生評分頁上方）",
   },
   en: {
     acct_title: "My Account",
@@ -1052,6 +1056,8 @@ export const T: Record<Lang, Strings> = {
     peereval_admin_tz: "Times are interpreted as Taipei time (+08:00)",
     peereval_none: "No groups to rate yet.",
     peereval_hint: "You can save a draft before reaching the minimum.",
+    peereval_ref: "All student reports (reference)",
+    peereval_admin_ref_url: "Reference link (shown atop the student form)",
   },
 };
 
