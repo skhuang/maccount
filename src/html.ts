@@ -3,7 +3,7 @@ import type { GradeRow } from "./db/grades";
 import type { Scoreboard } from "./scoreboard";
 import type { ProvisionRequest } from "./db/provision";
 import type { ProjectGroup, PeerEvalConfig } from "./db/peereval";
-import { GRADES, type GroupAgg } from "./peereval";
+import { GRADES, GRADE_POINTS, type GroupAgg } from "./peereval";
 import { T, langToggle, type Lang, type Strings } from "./i18n";
 import { accountStatusCard, confirmAttrs, fmtTime, h, helpHint, repoHref, verdictBadge } from "./ui/components";
 import { documentStart } from "./ui/layout";
@@ -1474,6 +1474,7 @@ export interface PeerEvalAdminOpts {
   groups: { group_id: string; title: string }[];
   config: PeerEvalConfig;
   incompleteCount: number;
+  participation: { enrolled: number; voted: number; complete: number; totalVotes: number };
   saved?: boolean;
 }
 
@@ -1486,11 +1487,69 @@ export function peerEvalAdminPage(o: PeerEvalAdminOpts): string {
     const dist = GRADES.map((g) => `${h(g)}:${h(a.distribution[g] ?? 0)}`).join(" ");
     return `<tr><td>${h(a.group_id)}</td><td>${h(titles.get(a.group_id) ?? "")}</td><td>${h(a.count)}</td><td>${h(a.average)}</td><td>${h(a.shrunk)}</td><td>${dist}</td></tr>`;
   }).join("\n");
+
+  // ── visualization: participation + score ranking (shrunk) + distribution ──
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const pts = Object.values(GRADE_POINTS);
+  const lo = Math.min(...pts), hi = Math.max(...pts); // 70..100
+  const gColor: Record<string, string> = {
+    "A+": "#15803d", A: "#22c55e", "A-": "#84cc16", "B+": "#eab308", B: "#f59e0b", "B-": "#f97316", C: "#ef4444",
+  };
+  const barPct = (x: number) => (hi > lo ? Math.max(0, Math.min(100, ((x - lo) / (hi - lo)) * 100)) : 0);
+  // Ranked high→low by shrunk score; shows every stored vote, incl. raters below the minimum.
+  const ranked = [...o.aggs].sort((a, b) => b.shrunk - a.shrunk || a.group_id.localeCompare(b.group_id, undefined, { numeric: true }));
+  const p = o.participation;
+  const complPct = p.enrolled > 0 ? Math.round((p.complete / p.enrolled) * 100) : 0;
+  const legend = GRADES.map((g) => `<span><i style="background:${gColor[g]}"></i>${h(g)}</span>`).join("");
+  const rankRows = ranked.map((a, i) => {
+    const title = titles.get(a.group_id) ?? "";
+    const dist = a.count > 0
+      ? GRADES.map((g) => { const n = a.distribution[g] ?? 0; return n > 0 ? `<i style="width:${r1((n / a.count) * 100)}%;background:${gColor[g]}" title="${h(g)}:${h(n)}"></i>` : ""; }).join("")
+      : "";
+    return `<div class="pv-row"><div class="pv-rank">${i + 1}</div><div class="pv-name"><b>${h(a.group_id)}</b> <span>${h(title)}</span></div><div class="pv-barwrap"><div class="pv-score"><i style="width:${r1(barPct(a.shrunk))}%"></i><em>${h(a.shrunk)}（${h(a.count)}）</em></div><div class="pv-dist" aria-hidden="true">${dist}</div></div></div>`;
+  }).join("");
+  const vizCss = `.pv{margin:1rem 0 1.6rem}.pv h2{margin:0 0 .5rem}
+.pv-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.6rem;margin:.5rem 0}
+.pv-stat{background:var(--surface-soft);border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem}
+.pv-stat b{display:block;font-size:1.4rem;line-height:1.15}.pv-stat span{color:var(--muted);font-size:.82rem}
+.pv-prog{height:10px;background:var(--surface-soft);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:.2rem 0}
+.pv-prog i{display:block;height:100%;background:var(--brand)}
+.pv-axis{color:var(--muted);font-size:.8rem;margin:.25rem 0 .5rem}
+.pv-leg{display:flex;flex-wrap:wrap;gap:.6rem;margin:.3rem 0 .6rem;font-size:.8rem;color:var(--muted)}
+.pv-leg span{display:inline-flex;align-items:center;gap:.25rem}.pv-leg i{width:.7rem;height:.7rem;border-radius:2px}
+.pv-row{display:grid;grid-template-columns:2.2rem minmax(6rem,13rem) 1fr;gap:.5rem;align-items:center;padding:.3rem 0;border-bottom:1px solid var(--line)}
+.pv-rank{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.pv-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pv-name span{color:var(--muted);font-size:.8rem}
+.pv-barwrap{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pv-score{position:relative;height:18px;background:var(--surface-soft);border-radius:4px;overflow:hidden}
+.pv-score i{display:block;height:100%;background:var(--brand)}
+.pv-score em{position:absolute;right:.4rem;top:0;line-height:18px;font-style:normal;font-size:.78rem;font-variant-numeric:tabular-nums}
+.pv-dist{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--surface-soft)}.pv-dist i{display:block;height:100%}`;
+  const viz = `<style>${vizCss}</style>
+<section class="pv">
+<h2>${h(t.pv_participation)}</h2>
+<div class="pv-stats">
+<div class="pv-stat"><b>${h(p.enrolled)}</b><span>${h(t.pv_enrolled)}</span></div>
+<div class="pv-stat"><b>${h(p.voted)}</b><span>${h(t.pv_participated)}</span></div>
+<div class="pv-stat"><b>${h(p.complete)}</b><span>${h(t.pv_completed.replace("{n}", String(o.config.min_votes)))}</span></div>
+<div class="pv-stat"><b>${h(p.totalVotes)}</b><span>${h(t.pv_total_votes)}</span></div>
+</div>
+<div class="pv-prog" role="progressbar" aria-valuenow="${complPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${complPct}%"></i></div>
+<p class="pv-axis">${h(t.pv_completion)} ${complPct}%（${h(p.complete)}/${h(p.enrolled)}）</p>
+</section>
+<section class="pv">
+<h2>${h(t.pv_ranking)}</h2>
+<p class="pv-axis">${h(t.pv_note.replace("{lo}", String(lo)).replace("{hi}", String(hi)))}</p>
+<div class="pv-leg">${legend}</div>
+${o.aggs.length ? rankRows : ""}
+</section>`;
+
   return `${documentStart(o.lang, h(t.peereval_admin_title), UI_CSS)}
 <body>
 <p style="font-size:.9em"><a href="${base}">← ${h(o.courseId)} ${h(t.peereval_admin_back)}</a></p>
 <h1>${h(t.peereval_admin_title)}</h1>
 ${o.saved ? `<p class="alert alert--success" role="status">${h(t.peereval_admin_saved)}</p>` : ""}
+${viz}
 <p>${h(t.peereval_admin_incomplete.replace("{n}", String(o.incompleteCount)))}</p>
 <p><a href="${base}/peereval.csv">⬇ ${h(t.peereval_admin_csv)}</a></p>
 <table class="mobile-card-table" border="1" cellpadding="6" cellspacing="0">
