@@ -1650,9 +1650,15 @@ async function coursePeerEval(req: Request, env: Env, url: URL, courseId: string
   const perRater = new Map<string, number>();
   for (const v of votes) perRater.set(v.rater_id, (perRater.get(v.rater_id) ?? 0) + 1);
   const incompleteCount = enrolled.filter((e) => (perRater.get(e.student_id) ?? 0) < config.min_votes).length;
+  const participation = {
+    enrolled: enrolled.length,
+    voted: enrolled.filter((e) => (perRater.get(e.student_id) ?? 0) > 0).length,
+    complete: enrolled.length - incompleteCount,
+    totalVotes: votes.length,
+  };
   const aggs = aggregatePeerEval(votes, groups);
   return new Response(
-    peerEvalAdminPage({ lang, courseId, aggs, groups, config, incompleteCount, saved: url.searchParams.get("saved") === "1" }),
+    peerEvalAdminPage({ lang, courseId, aggs, groups, config, incompleteCount, participation, saved: url.searchParams.get("saved") === "1" }),
     { headers: { "Content-Type": "text/html; charset=utf-8", "Set-Cookie": langCookie(lang) } },
   );
 }

@@ -314,6 +314,14 @@ export interface Strings {
   peereval_hint: string;
   peereval_ref: string;
   peereval_admin_ref_url: string;
+  pv_participation: string;
+  pv_enrolled: string;
+  pv_participated: string;
+  pv_completed: string;
+  pv_total_votes: string;
+  pv_completion: string;
+  pv_ranking: string;
+  pv_note: string;
   peereval_admin_title: string;
   peereval_admin_link: string;
   peereval_admin_csv: string;
@@ -696,6 +704,14 @@ export const T: Record<Lang, Strings> = {
     peereval_hint: "未達門檻仍可先儲存草稿。",
     peereval_ref: "所有學生報告（參考資料）",
     peereval_admin_ref_url: "參考連結（顯示於學生評分頁上方）",
+    pv_participation: "參與度",
+    pv_enrolled: "選課人數",
+    pv_participated: "已參與（≥1）",
+    pv_completed: "已評滿（≥{n}）",
+    pv_total_votes: "總票數",
+    pv_completion: "完成率",
+    pv_ranking: "分數排名（收縮後）",
+    pv_note: "長條刻度 {lo}–{hi}；收縮後會把票數少的組往全班平均拉。已含尚未評滿者的暫存票。",
   },
   en: {
     acct_title: "My Account",
@@ -1058,6 +1074,14 @@ export const T: Record<Lang, Strings> = {
     peereval_hint: "You can save a draft before reaching the minimum.",
     peereval_ref: "All student reports (reference)",
     peereval_admin_ref_url: "Reference link (shown atop the student form)",
+    pv_participation: "Participation",
+    pv_enrolled: "Enrolled",
+    pv_participated: "Participated (≥1)",
+    pv_completed: "Completed (≥{n})",
+    pv_total_votes: "Total votes",
+    pv_completion: "Completion",
+    pv_ranking: "Score ranking (shrunk)",
+    pv_note: "Bar scale {lo}–{hi}; shrinkage pulls low-vote groups toward the class mean. Includes in-progress votes from raters below the minimum.",
   },
 };
 

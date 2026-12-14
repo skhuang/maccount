@@ -87,4 +87,18 @@ describe("peer-eval instructor admin", () => {
     await req("/peereval/config", "owner", "POST", { due_at: "", min_votes: "10", ref_url: "" });
     expect((await getConfig(env.DB, "sw")).ref_url).toBeNull();
   });
+  it("visualization shows participation and counts a partial (below-minimum) vote", async () => {
+    await enroll(env.DB, "sw", "s2", "student", "t");
+    await enroll(env.DB, "sw", "s3", "student", "t");
+    // s1 rates only Group2 — 1 of 10, a partial/draft ballot
+    await replaceVotesByRater(env.DB, "sw", "s1", [{ group_id: "Group2", grade: "A" }], "t");
+    const html = await (await req("/peereval", "owner")).text();
+    expect(html).toContain("參與度");
+    expect(html).toContain("<b>3</b><span>選課人數</span>");          // enrolled
+    expect(html).toContain("<b>1</b><span>已參與（≥1）</span>");      // voted
+    expect(html).toContain("<b>0</b><span>已評滿（≥10）</span>");     // none complete
+    expect(html).toContain("<b>1</b><span>總票數</span>");            // total votes
+    // the partial vote is counted in the aggregate (Group2: avg 93 over 1 vote)
+    expect(html).toContain("93（1）");
+  });
 });
