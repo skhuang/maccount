@@ -35,8 +35,15 @@ describe("peereval db", () => {
   });
   it("getConfig defaults min_votes=10 with no row; setConfig persists", async () => {
     expect((await getConfig(db,"sw")).min_votes).toBe(10);
-    await setConfig(db,"sw",{open_at:null,due_at:"2026-12-05T17:00:00+08:00",min_votes:8},"t");
+    await setConfig(db,"sw",{open_at:null,due_at:"2026-12-05T17:00:00+08:00",min_votes:8,ref_url:null},"t");
     const c = await getConfig(db,"sw"); expect(c.min_votes).toBe(8); expect(c.due_at).toBe("2026-12-05T17:00:00+08:00");
+  });
+  it("getConfig defaults ref_url null; setConfig round-trips and can clear it", async () => {
+    expect((await getConfig(db,"sw")).ref_url).toBeNull();
+    await setConfig(db,"sw",{open_at:null,due_at:null,min_votes:10,ref_url:"https://drive.google.com/drive/folders/abc"},"t");
+    expect((await getConfig(db,"sw")).ref_url).toBe("https://drive.google.com/drive/folders/abc");
+    await setConfig(db,"sw",{open_at:null,due_at:null,min_votes:10,ref_url:null},"t");
+    expect((await getConfig(db,"sw")).ref_url).toBeNull();
   });
   it("orders groups numerically (Group10 after Group2) and replace drops old data", async () => {
     await replaceGroups(db, "sw", [{group_id:"Group10",title:"x",members:["a"]},{group_id:"Group2",title:"y",members:["b"]}]);

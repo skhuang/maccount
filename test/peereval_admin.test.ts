@@ -73,4 +73,18 @@ describe("peer-eval instructor admin", () => {
     const c = await getConfig(env.DB, "sw");
     expect(c.min_votes).toBe(0);
   });
+  it("config POST stores an http(s) ref_url", async () => {
+    await req("/peereval/config", "owner", "POST", { due_at: "", min_votes: "10", ref_url: "https://drive.google.com/drive/folders/abc" });
+    expect((await getConfig(env.DB, "sw")).ref_url).toBe("https://drive.google.com/drive/folders/abc");
+  });
+  it("config POST rejects a non-http ref_url (stored as null)", async () => {
+    await req("/peereval/config", "owner", "POST", { due_at: "", min_votes: "10", ref_url: "javascript:alert(1)" });
+    expect((await getConfig(env.DB, "sw")).ref_url).toBeNull();
+  });
+  it("config POST with empty ref_url clears a previously stored link", async () => {
+    await req("/peereval/config", "owner", "POST", { due_at: "", min_votes: "10", ref_url: "https://example.com/x" });
+    expect((await getConfig(env.DB, "sw")).ref_url).toBe("https://example.com/x");
+    await req("/peereval/config", "owner", "POST", { due_at: "", min_votes: "10", ref_url: "" });
+    expect((await getConfig(env.DB, "sw")).ref_url).toBeNull();
+  });
 });

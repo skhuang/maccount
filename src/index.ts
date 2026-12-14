@@ -950,7 +950,8 @@ async function peerEvalForm(req: Request, env: Env, url: URL, courseId: string):
   for (const v of await getVotesByRater(env.DB, courseId, studentId)) votes[v.group_id] = v.grade;
   return new Response(peerEvalPage({
     lang, courseId, studentId, ownGroup, groups, votes, minVotes: config.min_votes,
-    due: config.due_at, readOnly: ws !== "open", state: ws, saved: url.searchParams.get("saved") === "1",
+    due: config.due_at, refUrl: config.ref_url,
+    readOnly: ws !== "open", state: ws, saved: url.searchParams.get("saved") === "1",
   }), { headers: { "Content-Type": "text/html; charset=utf-8", "Set-Cookie": langCookie(lang) } });
 }
 
@@ -1682,10 +1683,15 @@ async function coursePeerEvalConfig(req: Request, env: Env, courseId: string): P
   if (s instanceof Response) return s;
   const form = await req.formData();
   const mv = parseInt(String(form.get("min_votes") ?? ""), 10);
+  const refRaw = String(form.get("ref_url") ?? "").trim();
+  // Only http(s) links are stored; anything else (incl. empty) clears the link,
+  // so javascript:/data: can never reach the rendered href.
+  const ref_url = /^https?:\/\//i.test(refRaw) ? refRaw : null;
   await setConfig(env.DB, courseId, {
     open_at: normalizePeerEvalTime(form.get("open_at")),
     due_at: normalizePeerEvalTime(form.get("due_at")),
     min_votes: Number.isNaN(mv) ? 10 : Math.max(0, mv),
+    ref_url,
   }, new Date().toISOString());
   return redirect(`/c/${encodeURIComponent(courseId)}/admin/peereval?saved=1`);
 }
