@@ -109,6 +109,18 @@ describe("peer-eval student form", () => {
     expect(html).not.toContain("<script>alert(1)");
     expect(html).toContain("&lt;script&gt;");
   });
+  it("shows the bilingual grading guidelines with the threshold as encouragement", async () => {
+    await setConfig(env.DB, "sw", { open_at: null, due_at: null, min_votes: 8, ref_url: null }, "t");
+    const zh = await (await worker.fetch(new Request("https://x/me/peereval/sw?lang=zh", { headers: { Cookie: await loggedInCookie(E, "s1") } }), E)).text();
+    expect(zh).toContain("評分說明與原則");
+    expect(zh).toContain("等第對照（可參考）");
+    expect(zh).toContain("向全班平均收縮"); // shrink note retained
+    expect(zh).toContain("建議至少 8 組"); // threshold substituted, framed as encouragement
+    const en = await (await worker.fetch(new Request("https://x/me/peereval/sw?lang=en", { headers: { Cookie: await loggedInCookie(E, "s1") } }), E)).text();
+    expect(en).toContain("How to evaluate");
+    expect(en).toContain("ideally at least 8");
+    expect(en).not.toContain("{n}"); // no unreplaced placeholder
+  });
   it("surfaces a peer-eval entry on the course dashboard when groups exist", async () => {
     const r = await worker.fetch(new Request("https://x/me?course=sw", { headers: { Cookie: await loggedInCookie(E, "s1") } }), E);
     const html = await r.text();
