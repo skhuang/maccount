@@ -1444,7 +1444,22 @@ export function peerEvalPage(o: PeerEvalPageOpts): string {
       `<button type="button" class="pe-g${gr === cur ? " pe-sel" : ""}" data-grade="${h(gr)}" aria-pressed="${gr === cur}"${o.readOnly ? " disabled" : ""}>${h(gr)}</button>`).join("");
     return `<section class="pe-row" data-group="${h(g.group_id)}" data-grade="${h(cur)}"><h3>${h(g.group_id)}</h3><p class="pe-title">${h(g.title)}</p><div class="pe-grades">${btns}</div></section>`;
   }).join("\n");
+  // Condensed bilingual grading guidance, collapsible (open by default) so it
+  // sits atop the form without pushing every group off-screen on mobile.
+  const guide = `<details class="pe-guide" open><summary>${t.peereval_guide_heading}</summary>
+<div class="pe-guide__body">
+<p>${t.peereval_guide_basis}</p>
+<ol><li>${t.peereval_guide_p1}</li><li>${t.peereval_guide_p2}</li><li>${t.peereval_guide_p3}</li><li>${t.peereval_guide_p4}</li></ol>
+<p>${t.peereval_guide_encourage.replace("{n}", String(Number(o.minVotes) || 0))}</p>
+<p class="pe-guide__h">${t.peereval_guide_grades_heading}</p>
+<ul><li>${t.peereval_guide_grade_a}</li><li>${t.peereval_guide_grade_b}</li><li>${t.peereval_guide_grade_c}</li><li>${t.peereval_guide_grade_d}</li></ul>
+<p class="pe-guide__note">${t.peereval_guide_shrink}</p>
+</div></details>`;
   const css = `.pe-ref{margin:.5rem 0 .9rem;padding:.6rem .8rem;border-radius:8px;background:var(--surface-soft);border:1px solid var(--line)}.pe-ref a{font-weight:600}
+.pe-guide{margin:.6rem 0 1rem;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft)}
+.pe-guide>summary{padding:.6rem .8rem;font-weight:600;cursor:pointer}
+.pe-guide__body{padding:0 .9rem .85rem}.pe-guide__body ol,.pe-guide__body ul{margin:.4rem 0;padding-left:1.3rem}.pe-guide__body li{margin:.3rem 0}
+.pe-guide__h{margin:.7rem 0 .2rem;font-weight:600}.pe-guide__note{margin:.7rem 0 0;color:var(--muted);font-size:.9rem}
 .pe-bar{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:.6rem 0;font-weight:600}
 .pe-banner{padding:.6rem .8rem;border-radius:8px;background:var(--warning-soft);margin:.75rem 0}
 .pe-row{padding:.9rem 0;border-bottom:1px solid var(--line)}.pe-row h3{margin:0}.pe-title{margin:.2rem 0 .6rem;color:var(--muted)}
@@ -1469,6 +1484,7 @@ ${o.saved ? `<p class="alert alert--success" role="status">${t.peereval_saved}</
 ${banner ? `<p class="pe-banner" role="status">${banner}</p>` : ""}
 <p>${t.peereval_intro}</p>
 ${refOk ? `<p class="pe-ref"><a href="${h(o.refUrl!)}" target="_blank" rel="noopener noreferrer">📄 ${h(t.peereval_ref)}</a></p>` : ""}
+${guide}
 <div class="pe-bar" aria-live="polite">${t.peereval_progress} <span id="pe-count">${rated}</span>／${t.peereval_progress_of} ${Number(o.minVotes) || 0}</div>
 ${groups.length ? rows : `<p class="empty-state">${t.peereval_none}</p>`}
 ${o.readOnly ? "" : `<p><button type="button" id="pe-save">${t.peereval_save}</button></p><p class="field-hint">${t.peereval_hint}</p>`}

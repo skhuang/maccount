@@ -319,6 +319,19 @@ export interface Strings {
   peereval_state_open: string;
   peereval_state_before: string;
   peereval_state_closed: string;
+  peereval_guide_heading: string;
+  peereval_guide_basis: string;
+  peereval_guide_p1: string;
+  peereval_guide_p2: string;
+  peereval_guide_p3: string;
+  peereval_guide_p4: string;
+  peereval_guide_encourage: string;
+  peereval_guide_grades_heading: string;
+  peereval_guide_grade_a: string;
+  peereval_guide_grade_b: string;
+  peereval_guide_grade_c: string;
+  peereval_guide_grade_d: string;
+  peereval_guide_shrink: string;
   pv_participation: string;
   pv_enrolled: string;
   pv_participated: string;
@@ -714,6 +727,19 @@ export const T: Record<Lang, Strings> = {
     peereval_state_open: "開放中",
     peereval_state_before: "即將開放",
     peereval_state_closed: "已截止（可檢視）",
+    peereval_guide_heading: "評分說明與原則",
+    peereval_guide_basis: "本互評以各組的書面報告為準。請讀過報告後再評分；不必評所有組，也不必湊滿，未評滿的結果一樣會計入 —— 誠實地評你讀得懂的組最重要。",
+    peereval_guide_p1: "挑你判斷得來的組：依你熟悉的測試主題挑選，尤其是特別有收穫、或較了解其做法的組；完全不熟的可以略過。",
+    peereval_guide_p2: "評報告本身，不評交情：依測試方法是否紮實、涵蓋是否充分、分析與洞見、報告是否清楚來判斷。",
+    peereval_guide_p3: "用相對一致的尺：評幾組後回頭校準一次，避免同水準的報告落差過大。",
+    peereval_guide_p4: "匿名且保密：評分匿名、僅供教師彙整，請勿公開或私下比較他人分數。",
+    peereval_guide_encourage: "鼓勵多看幾組（建議至少 {n} 組），但這只是鼓勵；寧可少而準，不必為湊數勉強評。",
+    peereval_guide_grades_heading: "等第對照（可參考）",
+    peereval_guide_grade_a: "A+／A：方法完整、涵蓋充分，並有深入分析或創意。",
+    peereval_guide_grade_b: "A-／B+：大致完整，有明確的測試成果與說明。",
+    peereval_guide_grade_c: "B／B-：基本達成，但方法或涵蓋有明顯不足。",
+    peereval_guide_grade_d: "C：明顯不足、缺漏較多或難以判斷。",
+    peereval_guide_shrink: "最後分數採「向全班平均收縮」的方式計算，少數幾票不會大幅左右結果，請安心依自己的判斷誠實評分。",
     pv_participation: "參與度",
     pv_enrolled: "選課人數",
     pv_participated: "已參與（≥1）",
@@ -1089,6 +1115,19 @@ export const T: Record<Lang, Strings> = {
     peereval_state_open: "Open",
     peereval_state_before: "Opening soon",
     peereval_state_closed: "Closed (view only)",
+    peereval_guide_heading: "How to evaluate",
+    peereval_guide_basis: "Evaluation is based on each group's written report. Please read it before grading. You don't have to rate every group or reach any quota — partial results still count, so honestly rating the groups you can judge matters most.",
+    peereval_guide_p1: "Pick groups you can judge: choose by testing topics you're familiar with — especially ones you learned from or whose approach you understand well. Skip ones you can't assess.",
+    peereval_guide_p2: "Judge the report, not the relationship: base it on how solid the testing method is, how thorough the coverage is, the analysis and insight, and how clear the report is.",
+    peereval_guide_p3: "Use a consistent yardstick: after rating a few groups, go back and recalibrate so similar reports don't drift apart.",
+    peereval_guide_p4: "Anonymous and confidential: ratings are anonymous and only for the instructor's aggregation — don't publicize or compare others' scores.",
+    peereval_guide_encourage: "You're encouraged to look at several groups (ideally at least {n}), but it's only encouragement — fewer and accurate beats padding the count.",
+    peereval_guide_grades_heading: "Grade reference (for guidance)",
+    peereval_guide_grade_a: "A+／A: complete method, thorough coverage, with deep analysis or creativity.",
+    peereval_guide_grade_b: "A-／B+: largely complete, with clear testing results and explanation.",
+    peereval_guide_grade_c: "B／B-: basically done, but method or coverage is clearly lacking.",
+    peereval_guide_grade_d: "C: clearly insufficient, many gaps, or hard to judge.",
+    peereval_guide_shrink: "Final scores are computed by shrinking toward the class average, so a few votes won't swing the result — rate honestly by your own judgment.",
     pv_participation: "Participation",
     pv_enrolled: "Enrolled",
     pv_participated: "Participated (≥1)",
